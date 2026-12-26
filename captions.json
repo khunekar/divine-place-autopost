@@ -1,0 +1,193 @@
+{
+ "ganesh": {
+  "names": [
+   "ganesh",
+   "ganesha",
+   "ganpati",
+   "ganapati",
+   "गणेश",
+   "गणपति"
+  ],
+  "text": "🐘 Ganpati Bappa Morya 🙏 May Lord Ganesha remove every obstacle and bless your new beginnings.",
+  "tags": "#ganesha #ganpatibappamorya #divineplace #ganeshmurti #jaiganesh"
+ },
+ "shiva": {
+  "names": [
+   "shiva",
+   "shiv",
+   "mahadev",
+   "bholenath",
+   "शिव",
+   "महादेव"
+  ],
+  "text": "🔱 Har Har Mahadev 🙏 May Lord Shiva give you strength and a peaceful mind.",
+  "tags": "#shiva #mahadev #harharmahadev #divineplace #omnamahshivaya"
+ },
+ "vishnu": {
+  "names": [
+   "vishnu",
+   "narayan",
+   "narayana",
+   "विष्णु",
+   "नारायण"
+  ],
+  "text": "🐚 Om Namo Narayanaya 🙏 May Lord Vishnu protect your home and family.",
+  "tags": "#vishnu #omnamonarayanaya #divineplace #vishnumurti #jaishreehari"
+ },
+ "hanuman": {
+  "names": [
+   "hanuman",
+   "bajrangbali",
+   "anjaneya",
+   "हनुमान",
+   "बजरंगबली"
+  ],
+  "text": "🚩 Jai Bajrangbali 🙏 May Hanuman ji fill you with courage and devotion.",
+  "tags": "#hanuman #jaibajrangbali #jaishreeram #divineplace #hanumanji"
+ },
+ "krishna": {
+  "names": [
+   "krishna",
+   "kanha",
+   "कृष्ण",
+   "कान्हा"
+  ],
+  "text": "🦚 Jai Shri Krishna 🙏 May Kanha bring love and joy to your home.",
+  "tags": "#krishna #jaishrikrishna #kanha #divineplace #harekrishna"
+ },
+ "radhakrishna": {
+  "names": [
+   "radhakrishna",
+   "radha",
+   "राधाकृष्ण",
+   "राधा"
+  ],
+  "text": "🌸 Radhe Radhe 🙏 May Radha Krishna fill your life with pure love.",
+  "tags": "#radhakrishna #radheradhe #vrindavan #divineplace #krishna"
+ },
+ "lakshmi": {
+  "names": [
+   "lakshmi",
+   "laxmi",
+   "लक्ष्मी"
+  ],
+  "text": "🪷 Jai Maa Lakshmi 🙏 May Maa Lakshmi bless your home with peace and prosperity.",
+  "tags": "#lakshmi #maalakshmi #divineplace #jaimaalakshmi #shubhlabh"
+ },
+ "durga": {
+  "names": [
+   "durga",
+   "दुर्गा"
+  ],
+  "text": "🌺 Jai Mata Di 🙏 May Maa Durga give you strength and protect your family.",
+  "tags": "#durga #jaimatadi #maadurga #divineplace #navdurga"
+ },
+ "ram": {
+  "names": [
+   "ram",
+   "rama",
+   "sitaram",
+   "राम",
+   "सीताराम"
+  ],
+  "text": "🏹 Jai Shri Ram 🙏 May Prabhu Shri Ram guide you on the path of truth.",
+  "tags": "#jaishreeram #ram #sitaram #divineplace #ayodhya"
+ },
+ "saraswati": {
+  "names": [
+   "saraswati",
+   "सरस्वती"
+  ],
+  "text": "🎶 Jai Maa Saraswati 🙏 May Maa Saraswati bless you with wisdom and learning.",
+  "tags": "#saraswati #maasaraswati #divineplace #vasantpanchami #vidya"
+ },
+ "venkateswara": {
+  "names": [
+   "venkateswara",
+   "venkatesh",
+   "tirupati",
+   "govinda",
+   "वेंकटेश्वर"
+  ],
+  "text": "🙏 Om Namo Venkatesaya 🙏 Govinda Govinda! May Lord Venkateswara bless your family.",
+  "tags": "#venkateswara #tirupati #govinda #divineplace #omnamovenkatesaya"
+ },
+ "murugan": {
+  "names": [
+   "murugan",
+   "kartikeya",
+   "subramanya"
+  ],
+  "text": "🦚 Vetri Vel Muruganukku Arohara 🙏 May Lord Murugan give you courage and wisdom.",
+  "tags": "#murugan #arohara #kartikeya #divineplace #vetrivel"
+ },
+ "narasimha": {
+  "names": [
+   "narasimha",
+   "narsimha",
+   "नरसिंह"
+  ],
+  "text": "🦁 Jai Lakshmi Narasimha 🙏 May Lord Narasimha protect you from all fear.",
+  "tags": "#narasimha #lakshminarasimha #divineplace #jainarasimha #vishnu"
+ },
+ "ayyappa": {
+  "names": [
+   "ayyappa",
+   "ayyappan"
+  ],
+  "text": "🙏 Swamiye Saranam Ayyappa 🙏 May Lord Ayyappa bless you with peace and discipline.",
+  "tags": "#ayyappa #swamiyesaranamayyappa #sabarimala #divineplace #bhakti"
+ },
+ "surya": {
+  "names": [
+   "surya",
+   "suryadev",
+   "सूर्य"
+  ],
+  "text": "☀️ Om Suryaya Namah 🙏 May Surya Dev fill your life with light and energy.",
+  "tags": "#suryadev #surya #omsuryayanamah #divineplace #bhakti"
+ },
+ "shani": {
+  "names": [
+   "shani",
+   "shanidev",
+   "शनि"
+  ],
+  "text": "🙏 Jai Shani Dev 🙏 May Shani Dev bless you with patience and justice.",
+  "tags": "#shanidev #jaishanidev #divineplace #shanivar #bhakti"
+ },
+ "jagannath": {
+  "names": [
+   "jagannath",
+   "जगन्नाथ"
+  ],
+  "text": "⭕ Jai Jagannath 🙏 May Mahaprabhu Jagannath bless your family with peace.",
+  "tags": "#jagannath #jaijagannath #puri #divineplace #mahaprabhu"
+ },
+ "vitthala": {
+  "names": [
+   "vitthal",
+   "vitthala",
+   "vithoba",
+   "विठ्ठल"
+  ],
+  "text": "🚩 Jai Hari Vitthal 🙏 May Vithu Mauli bless your life with pure bhakti.",
+  "tags": "#vitthal #pandharpur #harivitthal #divineplace #mauli"
+ },
+ "kali": {
+  "names": [
+   "kali",
+   "mahakali",
+   "काली"
+  ],
+  "text": "🌺 Jai Maa Kali 🙏 May Maa Kali take away all fear and keep you safe.",
+  "tags": "#maakali #jaimaakali #mahakali #divineplace #shakti"
+ },
+ "other": {
+  "names": [
+   "other"
+  ],
+  "text": "🙏 Hari Bol 🙏 May this darshan bring peace to your day.",
+  "tags": "#divineplace #bhakti #sanatandharma #darshan #haribol"
+ }
+}

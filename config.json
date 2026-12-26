@@ -1,0 +1,16 @@
+{
+  "timezone": "Asia/Kolkata",
+  "post_times": [
+    "06:00",
+    "18:30"
+  ],
+  "reel_times": [
+    "12:30",
+    "20:30"
+  ],
+  "late_limit_minutes": 180,
+  "ai_label": true,
+  "store_link": "https://www.amazon.in/shop/divineplace",
+  "replies_per_check": 20,
+  "graph_version": "v26.0"
+}
