@@ -103,7 +103,7 @@ def sync(s, ig, ig_id, token, IGError, say):
         me = ig("GET", "me", fields="id,username")
     except IGError as e:
         return print("instant replies: not updated, Instagram code", e.code)
-    r = cloud("/sync", {"token": token, "on": s["replies"], "since": s["replies_since"], "name": me["username"].lower(),
+    r = cloud("/sync", {"token": token, "on": s["replies"], "since": s["replies_since"], "tg": os.environ["TG_TOKEN"], "owner": os.environ["TG_OWNER"], "name": me["username"].lower(),
                         "ids": [str(ig_id), str(me.get("id", ig_id))]})
     now = datetime.now(timezone.utc)
     if r is None:
@@ -114,6 +114,7 @@ def sync(s, ig, ig_id, token, IGError, say):
         return print("instant replies: no answer from Cloudflare")
     s.pop("cloud_down", None)
     s.pop("cloud_told", None)
+    s["timer"] = bool((r.get("wake") or {}).get("ok"))
     if r["last"]:
         s["cloud_last"] = datetime.fromtimestamp(r["last"] / 1000, timezone.utc).isoformat(timespec="minutes")
     if r["alerts"]:
@@ -135,6 +136,10 @@ def cloud_status(s):
     minutes = int((datetime.now(timezone.utc) - datetime.fromisoformat(s["cloud_last"])).total_seconds() // 60)
     ago = f"{minutes} minutes" if minutes < 120 else f"{minutes // 60} hours" if minutes < 2880 else f"{minutes // 1440} days"
     return f"working, last comment came {ago} ago"
+
+
+def timer_status(s):
+    return "working, every 5 minutes" if s.get("timer") else "not set up, posts can be late"
 
 
 def have_replied(ig, c, me, IGError):

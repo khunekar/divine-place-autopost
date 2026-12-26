@@ -4,7 +4,7 @@ Telegram images or video -> full 9:16 -> Instagram carousel or reel. Runs on Git
 
 **Set up, update or repair (same command):** `bash setup.sh`. Answer `y` to keep your saved keys.
 
-It checks Telegram and new comments about every 5 minutes. GitHub can sometimes run late.
+Cloudflare starts it every 5 minutes. It then checks Telegram, posts what is due and answers missed comments.
 
 **Daily use, in your Telegram bot:** send 2 to 10 images (carousel) or one video up to 20 MB (reel), then type the god name (`ganesh`). For a real photo or video, type `ganesh real` and the AI label is left off. To use your own caption, write it after the name.
 

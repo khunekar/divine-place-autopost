@@ -4,6 +4,7 @@
   "compatibility_date": "2026-09-01",
   "workers_dev": true,
   "preview_urls": false,
+  "triggers": { "crons": ["*/5 * * * *"] },
   "durable_objects": { "bindings": [{ "name": "ROBOT", "class_name": "Robot" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Robot"] }]
 }

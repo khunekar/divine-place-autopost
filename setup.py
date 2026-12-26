@@ -11,6 +11,7 @@ BOT = "divineplace_poster_bot"
 TG = os.environ.get("TG_BASE", "https://api.telegram.org")
 IG = os.environ.get("IG_BASE", "https://graph.instagram.com")
 NODE = os.environ.get("NODE_BASE", "https://nodejs.org/dist")
+GH = os.environ.get("GH_API", "https://api.github.com")
 WRANGLER = "wrangler@4.177.0"
 VERIFY = "divineplace"
 
@@ -158,28 +159,83 @@ def private():
     f = Path.home() / ".config/divine-place-autopost/private.json"
     p = json.loads(f.read_text()) if f.exists() else {}
     if not p.get("other_bot"):
-        print("Your goshala account must stay with its old bot. I need that bot's address one time.")
-        print("In developers.facebook.com, app DivinePlaceBot: Instagram > API setup with Instagram login > Configure webhooks.")
+        print("Does another Instagram account in the same Meta app still use an older bot? Most people: just press Enter.")
+        print("If yes, copy the Callback URL from the Meta page: Instagram > API setup with Instagram login > Configure webhooks.")
     while not p.get("other_bot"):
-        x = input("Copy the Callback URL that is there NOW and paste it here: ").strip()
-        if re.fullmatch(r"https://[\w.-]+\.onrender\.com/\S*", x):
+        x = input("Paste the older bot's address, or press Enter for none: ").strip()
+        if not x:
+            p["other_bot"] = "none"
+        elif re.fullmatch(r"https://[\w.-]+/\S*", x) and ".workers.dev/hook/" not in x:
             p["other_bot"] = x
         else:
-            print("That is not the old bot's address. It starts with https:// and has onrender.com in it.")
+            print("That is not an older bot's address. It starts with https://")
     p.setdefault("robot_key", rnd.token_urlsafe(32))
+    remember(p)
+    return p
+
+
+def remember(p):
+    f = Path.home() / ".config/divine-place-autopost/private.json"
     f.parent.mkdir(parents=True, exist_ok=True)
     f.touch(mode=0o600)
     f.write_text(json.dumps(p))
-    return p
+
+
+def wrangler():
+    env = dict(os.environ, PATH=node_path(), npm_config_ignore_scripts="true", npm_config_update_notifier="false",
+               WRANGLER_SEND_METRICS="false", WRANGLER_HIDE_BANNER="true")
+    return ["npx", "--yes", WRANGLER], dict(cwd=HERE / "worker", env=env)
+
+
+def start_robot(full, key):
+    """Starts one run with this key. This is also the test that the key is right."""
+    req = urllib.request.Request(f"{GH}/repos/{full}/actions/workflows/autopost.yml/dispatches", data=b'{"ref":"main"}', method="POST",
+                                 headers={"Authorization": "Bearer " + key, "Accept": "application/vnd.github+json", "User-Agent": "divine-place-setup"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return r.status < 300
+    except (urllib.error.URLError, TimeoutError):
+        return False
+
+
+def timer(full):
+    """Cloudflare starts the GitHub robot every 5 minutes, so posts go out on time."""
+    print("\n--- Last step: the posting timer ---")
+    p = private()
+    if p.get("timer") == full and input("Your timer key is already saved. Keep it? y/n: ").strip().lower() == "y":
+        return
+    q = urllib.parse.urlencode({"name": "Divine Place timer", "description": "Lets Cloudflare start the autopost robot",
+                                "target_name": full.split("/")[0], "expires_in": "none", "actions": "write"})
+    print(f"""Make one small GitHub key. It can only start this one project.
+
+1. Open this page in your browser:
+   https://github.com/settings/personal-access-tokens/new?{q}
+2. At "Repository access" choose "Only select repositories", then pick: {full.split("/")[1]}
+3. Change nothing else. Press "Generate token" and copy the key.
+""")
+    while True:
+        key = instagram_key(ask_key("Paste the GitHub key ONE time (you will see nothing), then press Enter: "))
+        if key.startswith("github_pat_") and start_robot(full, key):
+            break
+        print("That key could not start the robot. Check step 2 (the right project) and that Actions says \"Read and write\", then copy it again.")
+    tool, where = wrangler()
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "key.json"
+        f.touch(mode=0o600)
+        f.write_text(json.dumps({"GH_KEY": key, "REPO": full}))
+        if subprocess.run([*tool, "secret", "bulk", str(f)], capture_output=True, **where).returncode:
+            sys.exit("The key works, but Cloudflare did not save it. Run the same command again.")
+    p["timer"] = full
+    remember(p)
+    print("The timer is on. ✅ Cloudflare starts your robot every 5 minutes.")
 
 
 def cloudflare():
     print("\n--- 3 of 4: Cloudflare, instant comment replies ---")
     p = private()
     rules.write()
-    env = dict(os.environ, PATH=node_path(), npm_config_ignore_scripts="true", npm_config_update_notifier="false",
-               WRANGLER_SEND_METRICS="false", WRANGLER_HIDE_BANNER="true")
-    tool = ["npx", "--yes", WRANGLER]
+    tool, where = wrangler()
+    env = where["env"]
     print("Getting the Cloudflare tool ready (first time takes a minute)...")
     if subprocess.run([*tool, "--version"], cwd=HERE / "worker", env=env, capture_output=True).returncode:
         sys.exit("The Cloudflare tool could not be downloaded. Check the internet and run the same command again.")
@@ -266,16 +322,24 @@ FOR THE META PAGE (keep the address private, like a key)
 
 Callback URL:  {hook}
 Verify token:  {VERIFY}
+{"" if old == "none" else chr(10) + "Older bot address, only if you want to go back:  " + old + chr(10)}------------------------------------------------------------""")
 
-Old address, only if you want to go back:  {old}
-------------------------------------------------------------""")
+
+def restore():
+    """Some apps drop files whose names start with a dot, so copies are kept under plain names."""
+    for a, b in (("workflow.yml", ".github/workflows/autopost.yml"), ("gitignore.txt", ".gitignore")):
+        if (HERE / a).exists():
+            (HERE / b).parent.mkdir(parents=True, exist_ok=True)
+            (HERE / b).write_text((HERE / a).read_text("utf-8"), "utf-8")
 
 
 if __name__ == "__main__":
+    restore()
     print("Divine Place autopost setup. Nothing is posted or answered until you turn it on in your bot.")
     if saved_setup() and input("\nYour keys are already saved. Keep them and only update the code? y/n: ").strip().lower() == "y":
         url, key, hook = cloudflare()
         full = github({"WORKER_URL": url, "ROBOT_KEY": key})
+        timer(full)
         print(f"\n✅ Update finished: github.com/{full}\nYour keys, waiting posts and on/off choices are unchanged.")
         for_meta(hook)
         sys.exit()
@@ -283,5 +347,6 @@ if __name__ == "__main__":
     it, igid = instagram()
     url, key, hook = cloudflare()
     full = github({"TG_TOKEN": tt, "TG_OWNER": owner, "IG_TOKEN": it, "IG_USER_ID": igid, "WORKER_URL": url, "ROBOT_KEY": key})
+    timer(full)
     print(f"\n✅ Setup finished: github.com/{full}\nSend 2 images or one video to @{BOT}, then type: ganesh\nA preview comes back in Telegram. \nPosting is OFF until you send: live on\nComment replies are OFF until you send: replies on")
     for_meta(hook)

@@ -21,6 +21,20 @@ async function same(env, a, b) {
 }
 
 export default {
+  // Every 5 minutes: starts the GitHub robot, which posts at the set times. GitHub's own timer is not reliable.
+  async scheduled(event, env) {
+    if (!env.GH_KEY) return;
+    let status = 0;
+    try {
+      const r = await fetch(`${env.GH_API || "https://api.github.com"}/repos/${env.REPO}/actions/workflows/autopost.yml/dispatches`, {
+        method: "POST", signal: AbortSignal.timeout(20e3), body: JSON.stringify({ ref: "main" }),
+        headers: { Authorization: "Bearer " + env.GH_KEY, Accept: "application/vnd.github+json", "User-Agent": "divine-place-timer", "Content-Type": "application/json" },
+      });
+      status = r.status;
+    } catch {}
+    await env.ROBOT.get(env.ROBOT.idFromName("divine_place_")).woke(status);
+  },
+
   async fetch(req, env) {
     const url = new URL(req.url);
     const robot = env.ROBOT.get(env.ROBOT.idFromName("divine_place_"));
@@ -54,6 +68,8 @@ export default {
       await robot.comments(found); // an error here gives Meta a 500, and Meta sends it again
     }
     if (mine.length === entries.length) return new Response("ok");
+
+    if (!env.OTHER_BOT.startsWith("http")) return new Response("ok");
 
     // Another account: passed to its own bot unchanged, and Meta gets that bot's own answer.
     const headers = new Headers();
@@ -222,6 +238,26 @@ export class Robot extends DurableObject {
     return j;
   }
 
+  // ---------- timer
+  async woke(status) {
+    const ok = status >= 200 && status < 300, now = Date.now(), w = this.get("wake", { fails: 0 });
+    this.set("wake", { ok, status, at: now, fails: ok ? 0 : w.fails + 1 });
+    const quiet = now - this.get("synced", now) > 60 * MINUTE; // started, but no sign of life
+    if ((!ok && w.fails >= 5) || quiet) await this.warn(quiet && ok
+      ? "⚠️ The GitHub robot is started every 5 minutes, but it has not finished a run for over an hour. Posts may be late. Please ask Claude to look at the newest run."
+      : `⚠️ I could not start the GitHub robot for 30 minutes (code ${status}). Posts will not go out. Please run the setup command again${status === 401 || status === 403 ? " and make a new GitHub key" : ""}.`);
+  }
+  /** Straight to the owner's Telegram, at most once in 12 hours. */
+  async warn(text) {
+    const me = this.get("me");
+    if (!me?.tg || Date.now() - this.get("warned", 0) < DAY / 2) return;
+    this.set("warned", Date.now());
+    try {
+      await fetch(`${this.env.TG_API || "https://api.telegram.org"}/bot${me.tg}/sendMessage`, {
+        method: "POST", body: new URLSearchParams({ chat_id: me.owner, text }), signal: AbortSignal.timeout(20e3) });
+    } catch {}
+  }
+
   // ---------- from the GitHub robot, every few minutes
   async sync(me) {
     if (this.get("me")?.since !== me.since) { // the owner sent "replies on" again: start fresh, no waiting
@@ -229,6 +265,8 @@ export class Robot extends DurableObject {
       await this.ctx.storage.deleteAlarm();
     }
     this.set("me", me);
+    this.set("synced", Date.now());
+    this.sql.exec("DELETE FROM memo WHERE k = 'warned'");
     if (!this.on()) this.sql.exec("DELETE FROM todo");
     const old = Date.now() - 10 * DAY;
     this.sql.exec("DELETE FROM seen WHERE at < ?", old);
@@ -238,7 +276,7 @@ export class Robot extends DurableObject {
     const out = {
       alerts: this.sql.exec("SELECT text FROM alerts ORDER BY n LIMIT 20").toArray().map((r) => r.text),
       buy: this.get("sent_buy", 0), god: this.get("sent_god", 0), lost: this.get("lost", 0), waiting: this.count("todo"),
-      last: this.get("last"), stopped: Boolean(me.on) && this.get("stopped") === me.since,
+      last: this.get("last"), wake: this.get("wake"), stopped: Boolean(me.on) && this.get("stopped") === me.since,
     };
     this.sql.exec("DELETE FROM alerts WHERE n IN (SELECT n FROM alerts ORDER BY n LIMIT 20)");
     this.sql.exec("DELETE FROM memo WHERE k IN ('sent_buy', 'sent_god', 'lost')");

@@ -319,7 +319,7 @@ def text(s, t):
             say('Posting is OFF. Send "live on" first, then "post now".')
     elif low == "status":
         lines = [f"Post {p['id']}: {p['kind']}, {p['name']}, {p['status']}" for p in s["queue"]]
-        say(f"Posting is {'ON' if s['live'] else 'OFF'}\nComment replies are {'ON' if s['replies'] else 'OFF'}\nInstant replies: {comments.cloud_status(s)}\nNot finished: {len(s['draft'])} images, {len(s['videos'])} videos\n" + ("\n".join(lines) or "No posts waiting."))
+        say(f"Posting is {'ON' if s['live'] else 'OFF'}\nComment replies are {'ON' if s['replies'] else 'OFF'}\nInstant replies: {comments.cloud_status(s)}\nPosting timer: {comments.timer_status(s)}\nNot finished: {len(s['draft'])} images, {len(s['videos'])} videos\n" + ("\n".join(lines) or "No posts waiting."))
     elif low == "skip":
         w = [p for p in s["queue"] if p["status"] == "waiting"]
         if w:
