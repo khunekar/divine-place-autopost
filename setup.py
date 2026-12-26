@@ -1,13 +1,18 @@
 """Connects Telegram, Instagram and GitHub. Keys are typed hidden and go only to GitHub's secret store."""
-import base64, getpass, json, os, re, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
+import base64, getpass, hashlib, hmac, io, json, os, platform, re, secrets as rnd, shutil, subprocess, sys, tarfile, tempfile, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+
+import rules
 
 HERE = Path(__file__).resolve().parent
 REPO = "divine-place-autopost"
 BOT = "divineplace_poster_bot"
 TG = os.environ.get("TG_BASE", "https://api.telegram.org")
 IG = os.environ.get("IG_BASE", "https://graph.instagram.com")
+NODE = os.environ.get("NODE_BASE", "https://nodejs.org/dist")
+WRANGLER = "wrangler@4.177.0"
+VERIFY = "divineplace"
 
 
 def get(url, headers=None):
@@ -64,7 +69,7 @@ def run(*a, cwd=HERE, text=None, ok=False):
 
 
 def telegram():
-    print("\n--- 1 of 3: Telegram ---")
+    print("\n--- 1 of 4: Telegram ---")
     print(f"In Telegram, open the BotFather chat and copy the key (token) for @{BOT}.")
     while True:
         t = telegram_key(ask_key("Paste the Telegram key ONE time (you will see nothing), then press Enter: "))
@@ -101,7 +106,7 @@ def comment_check(t, uid):
 
 
 def instagram():
-    print("\n--- 2 of 3: Instagram ---")
+    print("\n--- 2 of 4: Instagram ---")
     print("On developers.facebook.com, in your app: Instagram > API setup with Instagram login > Generate token.")
     while True:
         t = instagram_key(ask_key("Paste the Instagram key ONE time (you will see nothing), then press Enter: "))
@@ -116,8 +121,106 @@ def instagram():
             print("That key did not work. Please generate and copy it again.")
 
 
+def node_path():
+    """Cloudflare's tool needs a new Node. If the laptop has an older one, a private copy is used and nothing else changes."""
+    def good(exe):
+        try:
+            v = subprocess.run([exe, "-v"], capture_output=True, text=True).stdout.strip().lstrip("v").split(".")
+            return tuple(map(int, v[:2])) >= (22, 19)
+        except (OSError, ValueError):
+            return False
+    have = shutil.which("node")
+    if have and shutil.which("npx") and good(have):
+        return os.environ["PATH"]
+    home = Path.home() / ".local/share/divine-place-node"
+    if not good(str(home / "bin/node")):
+        cpu = {"x86_64": "x64", "aarch64": "arm64"}.get(platform.machine())
+        if not cpu:
+            sys.exit("This laptop's processor is not supported by the Cloudflare tool.")
+        print("Downloading a helper program (Node, about 55 MB)...")
+        with urllib.request.urlopen(f"{NODE}/latest-v22.x/SHASUMS256.txt", timeout=60) as r:
+            want, name = next(x.split() for x in r.read().decode().splitlines() if x.endswith(f"-linux-{cpu}.tar.gz"))
+        with urllib.request.urlopen(f"{NODE}/latest-v22.x/{name}", timeout=600) as r:
+            raw = r.read()
+        if hashlib.sha256(raw).hexdigest() != want:
+            sys.exit("The download was damaged. Run the same command again.")
+        shutil.rmtree(home, ignore_errors=True)
+        home.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=home.parent) as d:
+            with tarfile.open(fileobj=io.BytesIO(raw)) as t:
+                t.extractall(d, **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
+            (Path(d) / name.removesuffix(".tar.gz")).rename(home)
+    return f"{home / 'bin'}:{os.environ['PATH']}"
+
+
+def private():
+    """Kept only on this laptop, so the Cloudflare address stays the same after every update."""
+    f = Path.home() / ".config/divine-place-autopost/private.json"
+    p = json.loads(f.read_text()) if f.exists() else {}
+    if not p.get("other_bot"):
+        print("Your goshala account must stay with its old bot. I need that bot's address one time.")
+        print("In developers.facebook.com, app DivinePlaceBot: Instagram > API setup with Instagram login > Configure webhooks.")
+    while not p.get("other_bot"):
+        x = input("Copy the Callback URL that is there NOW and paste it here: ").strip()
+        if re.fullmatch(r"https://[\w.-]+\.onrender\.com/\S*", x):
+            p["other_bot"] = x
+        else:
+            print("That is not the old bot's address. It starts with https:// and has onrender.com in it.")
+    p.setdefault("robot_key", rnd.token_urlsafe(32))
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.touch(mode=0o600)
+    f.write_text(json.dumps(p))
+    return p
+
+
+def cloudflare():
+    print("\n--- 3 of 4: Cloudflare, instant comment replies ---")
+    p = private()
+    rules.write()
+    env = dict(os.environ, PATH=node_path(), npm_config_ignore_scripts="true", npm_config_update_notifier="false",
+               WRANGLER_SEND_METRICS="false", WRANGLER_HIDE_BANNER="true")
+    tool = ["npx", "--yes", WRANGLER]
+    print("Getting the Cloudflare tool ready (first time takes a minute)...")
+    if subprocess.run([*tool, "--version"], cwd=HERE / "worker", env=env, capture_output=True).returncode:
+        sys.exit("The Cloudflare tool could not be downloaded. Check the internet and run the same command again.")
+    while subprocess.run([*tool, "whoami", "--json"], cwd=HERE / "worker", env=env, capture_output=True).returncode:
+        input("Your browser will open Cloudflare. Sign in (or sign up free), then press Allow. Press Enter to open it: ")
+        subprocess.run([*tool, "login"], cwd=HERE / "worker", env=env)
+    with tempfile.TemporaryDirectory() as d:
+        out, sec = Path(d) / "out", Path(d) / "secrets.json"
+        sec.touch(mode=0o600)
+        sec.write_text(json.dumps({"ROBOT_KEY": p["robot_key"], "OTHER_BOT": p["other_bot"]}))
+        print("If it asks to register a workers.dev subdomain, answer y and type any free name, for example: divineplace108\n")
+        r = subprocess.run([*tool, "deploy", "--secrets-file", str(sec)], cwd=HERE / "worker", env=dict(env, WRANGLER_OUTPUT_FILE_PATH=str(out)))
+        rows = [json.loads(x) for x in out.read_text().splitlines()] if out.exists() else []
+    url = next((t for x in rows if x.get("type") == "deploy" for t in x.get("targets") or [] if ".workers.dev" in t), None)
+    if r.returncode or not url:
+        sys.exit("\nCloudflare did not finish. If it asked you to confirm your email, open that email first. Then run the same command again.")
+    url = url if url.startswith("http") else "https://" + url
+    hook = f"{url}/hook/" + hmac.new(p["robot_key"].encode(), b"hook", hashlib.sha256).hexdigest()[:32]
+    print("Checking that it answers (a new address can take a few minutes)...")
+    for _ in range(40):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(f"{hook}?hub.mode=subscribe&hub.verify_token={VERIFY}&hub.challenge=ok108", headers={"User-Agent": "divine-place-setup"}), timeout=20) as r:
+                if r.read() == b"ok108":
+                    print("It answers. ✅")
+                    return url, p["robot_key"], hook
+        except (OSError, ValueError):
+            pass
+        time.sleep(float(os.environ.get("WAIT", "8")))
+    sys.exit("The new address does not answer yet. Wait 10 minutes and run the same command again.")
+
+
+def saved_setup():
+    """The project page from an earlier setup, if all its keys are still stored there."""
+    user = run("gh", "api", "user", "--jq", ".login").stdout.strip()
+    r = run("gh", "secret", "list", "-R", f"{user}/{REPO}", ok=True)
+    have = {x.split("\t")[0] for x in r.stdout.splitlines()}
+    return r.returncode == 0 and {"TG_TOKEN", "TG_OWNER", "IG_TOKEN", "IG_USER_ID", "TOKEN_KEY"} <= have
+
+
 def github(secrets):
-    print("\n--- 3 of 3: GitHub ---")
+    print("\n--- 4 of 4: GitHub ---")
     user = run("gh", "api", "user", "--jq", ".login").stdout.strip()
     full = f"{user}/{REPO}"
     exists = run("gh", "repo", "view", full, ok=True).returncode == 0
@@ -155,9 +258,30 @@ def github(secrets):
     return full
 
 
+def for_meta(hook):
+    old = private()["other_bot"]
+    print(f"""
+------------------------------------------------------------
+FOR THE META PAGE (keep the address private, like a key)
+
+Callback URL:  {hook}
+Verify token:  {VERIFY}
+
+Old address, only if you want to go back:  {old}
+------------------------------------------------------------""")
+
+
 if __name__ == "__main__":
     print("Divine Place autopost setup. Nothing is posted or answered until you turn it on in your bot.")
+    if saved_setup() and input("\nYour keys are already saved. Keep them and only update the code? y/n: ").strip().lower() == "y":
+        url, key, hook = cloudflare()
+        full = github({"WORKER_URL": url, "ROBOT_KEY": key})
+        print(f"\n✅ Update finished: github.com/{full}\nYour keys, waiting posts and on/off choices are unchanged.")
+        for_meta(hook)
+        sys.exit()
     tt, owner = telegram()
     it, igid = instagram()
-    full = github({"TG_TOKEN": tt, "TG_OWNER": owner, "IG_TOKEN": it, "IG_USER_ID": igid})
+    url, key, hook = cloudflare()
+    full = github({"TG_TOKEN": tt, "TG_OWNER": owner, "IG_TOKEN": it, "IG_USER_ID": igid, "WORKER_URL": url, "ROBOT_KEY": key})
     print(f"\n✅ Setup finished: github.com/{full}\nSend 2 images or one video to @{BOT}, then type: ganesh\nA preview comes back in Telegram. \nPosting is OFF until you send: live on\nComment replies are OFF until you send: replies on")
+    for_meta(hook)

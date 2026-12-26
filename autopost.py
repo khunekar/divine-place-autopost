@@ -26,7 +26,7 @@ RAW = os.environ.get("RAW_BASE", "https://raw.githubusercontent.com")
 POLL = float(os.environ.get("POLL_SECONDS", "10"))
 TG_TOKEN, OWNER = os.environ["TG_TOKEN"], int(os.environ["TG_OWNER"])
 IG_ID, REPO = os.environ["IG_USER_ID"], os.environ.get("GITHUB_REPOSITORY", "me/repo")
-SECRETS = {TG_TOKEN, os.environ["IG_TOKEN"], os.environ["TOKEN_KEY"]}
+SECRETS = {TG_TOKEN, os.environ["IG_TOKEN"], os.environ["TOKEN_KEY"]} | {os.environ[k] for k in ("ROBOT_KEY", "WORKER_URL") if os.environ.get(k)}
 
 
 class IGError(Exception):
@@ -319,7 +319,7 @@ def text(s, t):
             say('Posting is OFF. Send "live on" first, then "post now".')
     elif low == "status":
         lines = [f"Post {p['id']}: {p['kind']}, {p['name']}, {p['status']}" for p in s["queue"]]
-        say(f"Posting is {'ON' if s['live'] else 'OFF'}\nComment replies are {'ON' if s['replies'] else 'OFF'}\nNot finished: {len(s['draft'])} images, {len(s['videos'])} videos\n" + ("\n".join(lines) or "No posts waiting."))
+        say(f"Posting is {'ON' if s['live'] else 'OFF'}\nComment replies are {'ON' if s['replies'] else 'OFF'}\nInstant replies: {comments.cloud_status(s)}\nNot finished: {len(s['draft'])} images, {len(s['videos'])} videos\n" + ("\n".join(lines) or "No posts waiting."))
     elif low == "skip":
         w = [p for p in s["queue"] if p["status"] == "waiting"]
         if w:
@@ -340,6 +340,7 @@ def text(s, t):
                 drop(s, p)
             else:
                 p["status"], p["tries"] = "waiting", 0
+                p.pop("after", None)
         if stuck:
             say("Okay, marked as finished." if low == "done" else "Okay, it is back in the queue.")
     elif re.search(r"https?://\S*(chatgpt|openai)\.", low):
@@ -574,10 +575,11 @@ def publish(s, post, sha):
             cid = carousel(post, ids)
     except Exception as e:
         post["tries"] += 1
+        post["after"] = (now() + timedelta(minutes=20)).isoformat()
         if post["tries"] >= 3:
             post["status"] = "problem"
         say(f"⚠️ Post {post['id']} did not go out: {e}\n" + ('Send "retry" to try again or "done" to remove it.'
-            if post["status"] == "problem" else "I will try again on the next check."))
+            if post["status"] == "problem" else "I will try again in about 20 minutes."))
         print("post failed:", clean(e))
         return False
     # Saved before publishing: if anything stops now, this post is never sent twice by itself.
@@ -632,10 +634,14 @@ def main():
             say(f"❓ Post {p['id']} stopped halfway. Check your page, then send \"done\" if it is there or \"retry\" if it is not.")
     collect(s)
     renew(s)
+    comments.sync(s, ig, IG_ID, ig_token(), IGError, say)
     sha = save(s)
     asked = s.pop("now", False)
-    ready = [p for p in s["queue"] if p["status"] == "waiting"]
-    if asked and not ready:
+    waiting = [p for p in s["queue"] if p["status"] == "waiting"]
+    ready = [p for p in waiting if not p.get("after") or now() >= datetime.fromisoformat(p["after"])]
+    if asked and waiting and not ready:
+        s["now"] = True  # a failed post is resting before its next try
+    elif asked and not ready:
         say("There is no post waiting. Send images or a video first.")
     plan = [(ready[0], None)] if asked and ready else []
     for kind in ("carousel", "reel"):

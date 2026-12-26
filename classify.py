@@ -30,6 +30,12 @@ PRAYER = re.compile(r"ashirw?a+d|aashirw?a+d|kripa|krupa|blessing|darshan|shanti
 NOT_BUY = re.compile(r"\b(?:priceless|no price|can'?t buy|cannot buy|law and order|in order to|at any cost)\b")
 
 
+JOINED = {"mata di": "durga", "mata rani": "durga", "sankat mochan": "hanuman", "surya narayan": "surya",
+          "satya narayan": "vishnu", "lakshmi narasimha": "narasimha", "laxmi narasimha": "narasimha",
+          "saravana bhava": "murugan", "माता दी": "durga", "मां काली": "kali", "ram krishna hari": "vitthala",
+          "hari vitthal": "vitthala", "lakshmi narayan": "vishnu", "laxmi narayan": "vishnu"}
+
+
 def tidy(t):
     t = unicodedata.normalize("NFKC", t).lower().replace("’", "'")
     t = re.sub(r"@[\w.]+", " ", t).replace("#", " ").replace("_", " ")
@@ -45,12 +51,8 @@ def god_of(t, post_god=None):
     found, w = [], words(t)
     if "khatu" in w or "sai" in w:
         return None
-    joined = {"mata di": "durga", "mata rani": "durga", "sankat mochan": "hanuman", "surya narayan": "surya",
-              "satya narayan": "vishnu", "lakshmi narasimha": "narasimha", "laxmi narasimha": "narasimha",
-              "saravana bhava": "murugan", "माता दी": "durga", "मां काली": "kali", "ram krishna hari": "vitthala",
-              "hari vitthal": "vitthala", "lakshmi narayan": "vishnu", "laxmi narayan": "vishnu"}
     s = " ".join(w)
-    for p, k in joined.items():
+    for p, k in JOINED.items():
         if re.search(rf"(?:^| ){p}", s):
             return k
     for x in w:

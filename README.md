@@ -2,7 +2,9 @@
 
 Telegram images or video -> full 9:16 -> Instagram carousel or reel. Runs on GitHub, so the laptop can be off.
 
-**Set up or repair (same command):** `bash setup.sh`
+**Set up, update or repair (same command):** `bash setup.sh`. Answer `y` to keep your saved keys.
+
+It checks Telegram and new comments about every 5 minutes. GitHub can sometimes run late.
 
 **Daily use, in your Telegram bot:** send 2 to 10 images (carousel) or one video up to 20 MB (reel), then type the god name (`ganesh`). For a real photo or video, type `ganesh real` and the AI label is left off. To use your own caption, write it after the name.
 
@@ -18,5 +20,7 @@ Telegram images or video -> full 9:16 -> Instagram carousel or reel. Runs on Git
 
 Change carousel times (`post_times`), reel times (`reel_times`) and the store link in `config.json`, captions in `captions.json`, god replies in `gods.json` and buyer replies in `buyer_replies.json`, then run `bash setup.sh` again.
 `ai_label: true` tells Instagram the images are AI-made. Keep it on for ChatGPT images.
+
+**Instant replies:** a small robot on Cloudflare (`worker/`) answers new comments within seconds. GitHub checks every few minutes and answers only what was missed. Send `status` in Telegram to see if it is working. `replies off` reaches Cloudflare at the next GitHub check.
 
 Comments: buying words get the store link by DM (or "link in bio" if Instagram refuses the DM). God names get a random reply from that god's list. Complaints, questions and sad messages are sent to you in Telegram.
